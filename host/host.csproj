@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>acthost</AssemblyName>
+    <NoWarn>MSB3277;CS8632</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="../plugins/ffxiv_act_plugin.common.dll"/>
+    <Reference Include="../plugins/ffxiv_act_plugin.config.dll"/>
+    <Reference Include="../plugins/ffxiv_act_plugin.logfile.dll"/>
+    <Reference Include="../plugins/ffxiv_act_plugin.memory.dll"/>
+    <Reference Include="../plugins/ffxiv_act_plugin.resource.dll"/>
+    <Reference Include="../plugins/ffxiv_act_plugin.network.dll"/>
+    <Reference Include="../plugins/ffxiv_act_plugin.parse.dll"/>
+    <Reference Include="../plugins/machina.dll"/>
+    <Reference Include="../plugins/machina.ffxiv.dll"/>
+    <Reference Include="../plugins/newtonsoft.json.dll"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../third_party/OverlayPlugin/JobGauge/*.cs"/>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../third_party/Unscrambler/Unscrambler.csproj"/>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Permissions" Version="10.0.0"/>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+MapEffect|14E
+MapEffect4|BB
+MapEffect8|3BB
+MapEffect12|30C
+CEDirector|304
+RSVData|168
+NpcYell|B9
+BattleTalk2|34F
+Countdown|264
+CountdownCancel|3D5
+ActorMove|3C2
+ActorSetPos|3AB
