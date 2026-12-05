@@ -1,7 +1,7 @@
 // From OverlayPlugin (MIT, see third_party/OverlayPlugin-LICENSE.txt): OverlayPlugin.Core/MemoryProcessors/JobGauge/
 // JobGaugeMemoryManager.cs (enum JobGaugeJob, IJobGauge, IBase*Gauge interfaces and enums, verbatim) and JobGauge.cs (JobGaugeImpl,
 // verbatim). The memory classes are left out; JobGaugeMemory / IJobGaugeMemory74 below are empty stand-ins so
-// JobGauge74ClientStructs.cs compiles unchanged. act-native reads the memory itself (host/Enmity.cs).
+// JobGauge74ClientStructs.cs compiles unchanged. ACTux reads the memory itself (host/Enmity.cs).
 using System; using System.Linq; using Newtonsoft.Json;
 namespace RainbowMage.OverlayPlugin.MemoryProcessors.JobGauge
 {

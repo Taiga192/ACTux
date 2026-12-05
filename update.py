@@ -31,7 +31,7 @@ MAX_DOWNLOAD = 80 << 20
 def download(url):
     if not url.startswith('https://'):
         raise SystemExit('refusing non-https ' + url)
-    request = urllib.request.Request(url, headers={'User-Agent': 'act-native-updater'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'actux-updater'})
     with urllib.request.urlopen(request, timeout=30) as response:
         data = response.read(MAX_DOWNLOAD + 1)
     if len(data) > MAX_DOWNLOAD:

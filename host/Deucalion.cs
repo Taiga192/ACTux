@@ -230,7 +230,7 @@ class Deucalion
         if (channel != HelloChannel)
             throw new Exception("unexpected first message from Deucalion (op " + op + ")");
         note("deucalion: " + Encoding.UTF8.GetString(data));
-        WriteFrame(stream, 0, HelloChannel, Encoding.UTF8.GetBytes("ACT_NATIVE"));
+        WriteFrame(stream, 0, HelloChannel, Encoding.UTF8.GetBytes("ACTUX"));
         WriteFrame(stream, OpOption, 2 | 4, Array.Empty<byte>());
         State = "connected";
         failures = 0;

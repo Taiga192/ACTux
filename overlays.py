@@ -136,7 +136,7 @@ def use_game_fonts():
             + ' <match target="pattern"><test name="family"><string>Arial Black</string></test>\n'
             '  <edit name="family" mode="assign" binding="strong"><string>Arial</string></edit>\n'
             '  <edit name="weight" mode="assign"><const>black</const></edit></match>\n'
-            ' <cachedir>~/.cache/act-native-fontconfig</cachedir>\n</fontconfig>\n'
+            ' <cachedir>~/.cache/actux-fontconfig</cachedir>\n</fontconfig>\n'
         )
     os.environ['FONTCONFIG_FILE'] = config
 
@@ -252,18 +252,18 @@ class Controller(QObject):
         log(f'[{name}] moved to {origin}: allowed it to connect')
 
 
-@ClassInfo({'D-Bus Interface': 'org.actnative.Overlays'})
+@ClassInfo({'D-Bus Interface': 'org.actux.Overlays'})
 class FocusWatch(QObject):
-    SERVICE = 'org.actnative.Overlays'
-    SCRIPT_NAME = 'act-native-focus'
+    SERVICE = 'org.actux.Overlays'
+    SCRIPT_NAME = 'actux-focus'
     SCRIPT = '''
 function report() {
   var window = workspace.activeWindow;
   var caption = window ? (window.caption || "") : "";
   var windowClass = window ? (window.resourceClass || "") : "";
   var game = caption.indexOf("FINAL FANTASY XIV") === 0 || windowClass.indexOf("ffxiv") >= 0;
-  var settings = windowClass === "act-native-settings";
-  callDBus("org.actnative.Overlays", "/", "org.actnative.Overlays", "setFocus", game || settings);
+  var settings = windowClass === "actux-settings";
+  callDBus("org.actux.Overlays", "/", "org.actux.Overlays", "setFocus", game || settings);
 }
 workspace.windowActivated.connect(report);
 report();
@@ -306,6 +306,13 @@ report();
             self.kwin_scripting().call('unloadScript', self.SCRIPT_NAME)
 
 
+def move_old_storage():
+    folder = os.path.expanduser('~/.local/share/overlays.py/QtWebEngine')
+    old, new = folder + '/act-native', folder + '/ACTux'
+    if os.path.isdir(old) and not os.path.exists(new):
+        os.rename(old, new)
+
+
 def without_geometry(overlay):
     return {key: value for key, value in overlay.items() if key not in GEOMETRY}
 
@@ -313,8 +320,9 @@ def without_geometry(overlay):
 class Overlays:
     def __init__(self, app):
         self.app = app
+        move_old_storage()
         profile = QQuickWebEngineProfile(app)
-        profile.setStorageName('act-native')
+        profile.setStorageName('ACTux')
         profile.setOffTheRecord(False)
         self.controller = Controller(profile)
         self.engine = QQmlApplicationEngine()

@@ -70,7 +70,8 @@ python3 update.py || {
 }
 
 mkdir -p "$HOME/.local/share/applications"
-cat >"$HOME/.local/share/applications/act-native.desktop" <<EOF
+rm -f "$HOME/.local/share/applications/act-native.desktop"
+cat >"$HOME/.local/share/applications/actux.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=ACTux
@@ -79,7 +80,7 @@ Comment=FFXIV parser and overlays (ACT/OverlayPlugin compatible)
 Exec=$root/start.sh
 Icon=applications-games
 Terminal=false
-StartupWMClass=act-native-settings
+StartupWMClass=actux-settings
 Categories=Game;
 Actions=terminal;
 

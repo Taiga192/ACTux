@@ -79,15 +79,16 @@ Optional, for offline callouts: `espeak-ng`, or `piper-tts` with a voice model.
 ## Installation
 
 ```sh
-git clone <repository URL> act-native
-cd act-native
+git clone https://github.com/Taiga192/ACTux.git
+cd ACTux
 ./install.sh
 ```
 
 The installer:
 
 1. checks the requirements and tells you exactly what's missing (it never uses `sudo` itself),
-2. downloads ravahn's FFXIV_ACT_Plugin, Unscrambler and Deucalion from their GitHub releases and verifies their SHA-256,
+2. downloads ravahn's FFXIV_ACT_Plugin, Unscrambler, Deucalion and Triggernometry from GitHub, shows their SHA-256 and
+   compares it with the digest GitHub publishes where there is one,
 3. builds everything and tests it against your installed game,
 4. adds **ACTux** to your application menu.
 
@@ -109,6 +110,8 @@ FFXIV_EXE=/path/to/game/ffxiv_dx11.exe ./install.sh
    Untick it again when you're done.
 5. For spoken callouts, open the **cactbot** page and set the alert output to *TTS only* or *Text and TTS*.
    Use **Audio** to pick the output device and voice.
+6. Optional: for Triggernometry trigger packs, open **Triggernometry**, tick *Run Triggernometry trigger packs* and use
+   **Add repository…**.
 
 The **Status** page shows whether the game, packets and overlays are seen. If something doesn't work, start there.
 
@@ -198,9 +201,9 @@ The parser's output is in `logs/host.log` (also on the **Console** page), and th
 ## Uninstalling
 
 ```sh
-rm ~/.local/share/applications/act-native.desktop
-rm -r ~/.local/share/overlays.py ~/.cache/overlays.py ~/.cache/act-native ~/.cache/act-native-fontconfig
-rm -r /path/to/act-native
+rm ~/.local/share/applications/actux.desktop
+rm -r ~/.local/share/overlays.py ~/.cache/overlays.py ~/.local/share/ACTux ~/.cache/ACTux ~/.cache/actux-fontconfig
+rm -r /path/to/ACTux
 ```
 
 The second line removes the overlays' browser data (such as settings saved by the overlay pages) and caches. Your settings, fight

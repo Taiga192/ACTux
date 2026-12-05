@@ -2438,9 +2438,9 @@ def main():
 
     QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv)
-    app.setApplicationName('act-native')
+    app.setApplicationName('ACTux')
     app.setApplicationDisplayName(APP_NAME)
-    app.setDesktopFileName('act-native-settings')
+    app.setDesktopFileName('actux-settings')
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(app_icon())
 

@@ -14,12 +14,12 @@ XLCORE_CANDIDATES = ('~/.xlcore', '~/.var/app/dev.goats.xivlauncher/data/xlcore'
 XLCORE = next((p for p in map(os.path.expanduser, XLCORE_CANDIDATES) if os.path.isdir(p)), '')
 BROWSINGWAY = XLCORE + '/pluginConfigs/Browsingway'
 OUR_PROFILE = os.environ.get('ACT_WEBPROFILE') or os.path.expanduser(
-    '~/.local/share/overlays.py/QtWebEngine/act-native'
+    '~/.local/share/overlays.py/QtWebEngine/ACTux'
 )
 FORCED_ORIGIN = os.environ.get('BW_ORIGIN')
 USAGE = '''usage:
   tools/import-browsingway.py list              Browsingway overlays and what they stored
-  tools/import-browsingway.py import <word>     copy into act-native's overlay matching <word> in its URL or name'''
+  tools/import-browsingway.py import <word>     copy into the ACTux overlay matching <word> in its URL or name'''
 
 READ_STORAGE = 'JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])))'
 WRITE_STORAGE = '''(() => {
@@ -63,7 +63,7 @@ def run_in_browser(storage, origin, script):
         QTimer.singleShot(1500, app.quit)
 
     page.loadFinished.connect(lambda ok: page.runJavaScript(script, 0, finished))
-    page.setUrl(QUrl(origin + '/act-native-import-' + os.urandom(4).hex()))
+    page.setUrl(QUrl(origin + '/actux-import-' + os.urandom(4).hex()))
     QTimer.singleShot(30000, app.quit)
     app.exec()
     del page
@@ -194,7 +194,7 @@ def import_overlay(word):
     matches = [o for o in config['overlays'] if lower in o.get('url', '').lower() or lower in o['name'].lower()]
     if len(matches) != 1:
         raise SystemExit(
-            f'{len(matches)} act-native overlays match "{word}"; add the overlay first (Settings → Overlays)'
+            f'{len(matches)} ACTux overlays match "{word}"; add the overlay first (Settings → Overlays)'
         )
     target = matches[0]
     origin = origin_of(target['url'])
