@@ -48,7 +48,7 @@ class Bridge
     public void Push(DateTime time, string line) => queue.TryAdd((time, line));
 
     public static JObject PlayerJson(uint id, int level, string name, string job, long hp, long maxHp, long mp, long maxMp,
-        JToken x, JToken y, JToken z, JToken rotation)
+        JToken x, JToken y, JToken z, JToken rotation, JObject? jobDetail = null, string debugJob = "")
     {
         return new JObject
         {
@@ -66,11 +66,11 @@ class Bridge
             ["maxGP"] = 0,
             ["currentCP"] = 0,
             ["maxCP"] = 0,
-            ["debugJob"] = "",
+            ["debugJob"] = debugJob,
             ["currentShield"] = 0,
             ["pos"] = new JObject { ["x"] = x, ["y"] = y, ["z"] = z },
             ["rotation"] = rotation,
-            ["jobDetail"] = null,
+            ["jobDetail"] = jobDetail,
         };
     }
 

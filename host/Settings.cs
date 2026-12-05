@@ -45,6 +45,26 @@ static class Settings
         }
     }
 
+    public static string LogFolder(string root)
+    {
+        var fallback = Path.Combine(root, "logs");
+        var folder = Val("logFolder", "").Trim();
+        if (folder == "")
+            return fallback;
+        if (folder == "~" || folder.StartsWith("~/"))
+            folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + folder[1..];
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return Path.GetFullPath(folder);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"log folder {folder} unusable ({e.Message}), using {fallback}");
+            return fallback;
+        }
+    }
+
     public static int Port()
     {
         if (int.TryParse(Environment.GetEnvironmentVariable("ACT_PORT"), out var port))
@@ -66,7 +86,7 @@ static class Settings
                 continue;
             var cutoff = DateTime.Now.AddDays(-days);
             int deleted = 0;
-            foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "logs"), pattern))
+            foreach (var path in Directory.EnumerateFiles(LogFolder(root), pattern))
             {
                 try
                 {

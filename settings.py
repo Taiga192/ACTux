@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -290,6 +291,11 @@ def start_host():
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+
+
+def log_folder(settings):
+    folder = str(settings.get('logFolder') or '').strip()
+    return os.path.expanduser(folder) if folder else LOGS
 
 
 def open_path(path):
@@ -1137,6 +1143,7 @@ class ConnectionPage(QWidget):
 class ParserPage(QWidget):
     def __init__(self, main_window):
         super().__init__()
+        self.main_window = main_window
         settings = main_window.settings
         put = main_window.put
         layout = QVBoxLayout(self)
@@ -1188,7 +1195,27 @@ class ParserPage(QWidget):
         form.addRow('Encounter ends after', self.timeout)
         form.addRow('', hint('Seconds without combat before the DPS meter closes the encounter.'))
 
-        self.recording = QCheckBox('Record network captures (logs/capture_*.pcap)')
+        self.folder = QLineEdit(log_folder(settings))
+        self.folder.setPlaceholderText(LOGS)
+        self.folder.editingFinished.connect(lambda: self.set_folder(self.folder.text()))
+        browse = QPushButton('Browse…')
+        browse.clicked.connect(self.browse_folder)
+        default = QPushButton('Default')
+        default.clicked.connect(lambda: self.set_folder(''))
+        folder_row = QHBoxLayout()
+        folder_row.addWidget(self.folder, 1)
+        folder_row.addWidget(browse)
+        folder_row.addWidget(default)
+        form.addRow('Combat logs and captures', folder_row)
+        form.addRow(
+            '',
+            hint(
+                'Where Network_native_*.log (for the FFLogs uploader) and capture_*.pcap go. '
+                'Status, console and history stay in the logs folder next to ACTux.'
+            ),
+        )
+
+        self.recording = QCheckBox('Record network captures (capture_*.pcap)')
         self.recording.setChecked(settings['recording'])
         self.recording.toggled.connect(lambda value: put(('recording',), value))
         form.addRow('', self.recording)
@@ -1208,7 +1235,7 @@ class ParserPage(QWidget):
 
         self.usage = QLabel()
         open_logs = QPushButton('Open logs folder')
-        open_logs.clicked.connect(lambda: open_path(LOGS))
+        open_logs.clicked.connect(lambda: open_path(log_folder(self.main_window.settings)))
         row = QHBoxLayout()
         row.addWidget(self.usage, 1)
         row.addWidget(open_logs)
@@ -1227,9 +1254,30 @@ class ParserPage(QWidget):
         box.valueChanged.connect(lambda days: put((key,), days))
         return box
 
+    def browse_folder(self):
+        chosen = QFileDialog.getExistingDirectory(self, 'Folder for combat logs and captures', self.folder.text() or LOGS)
+        if chosen:
+            self.set_folder(chosen)
+
+    def set_folder(self, folder):
+        folder = folder.strip()
+        if os.path.abspath(os.path.expanduser(folder or LOGS)) == os.path.abspath(LOGS):
+            folder = ''
+        if folder:
+            try:
+                os.makedirs(os.path.expanduser(folder), exist_ok=True)
+            except OSError as error:
+                QMessageBox.warning(self, 'Log folder', f"Can't use {folder}: {error.strerror}")
+                self.folder.setText(log_folder(self.main_window.settings))
+                return
+        self.main_window.put(('logFolder',), folder)
+        self.folder.setText(log_folder(self.main_window.settings))
+        self.show_usage()
+
     def show_usage(self):
         capture_bytes = log_bytes = captures = logs = 0
-        entries = os.scandir(LOGS) if os.path.isdir(LOGS) else []
+        folder = log_folder(self.main_window.settings)
+        entries = os.scandir(folder) if os.path.isdir(folder) else []
         for entry in entries:
             if entry.name.startswith('capture_'):
                 capture_bytes += entry.stat().st_size
@@ -1736,8 +1784,15 @@ class HistoryPage(QWidget):
         self.read_offset = 0
         layout = QVBoxLayout(self)
         layout.addWidget(heading('History'))
+        top = QHBoxLayout()
         self.info = hint('')
-        layout.addWidget(self.info)
+        top.addWidget(self.info, 1)
+        top.addWidget(QLabel('Day'))
+        self.day_choice = QComboBox()
+        self.day_choice.setMinimumWidth(180)
+        self.day_choice.currentIndexChanged.connect(lambda: self.show_day())
+        top.addWidget(self.day_choice)
+        layout.addLayout(top)
 
         splitter = QSplitter(Qt.Vertical)
         layout.addWidget(splitter, 1)
@@ -1778,6 +1833,10 @@ class HistoryPage(QWidget):
         self.read_offset += len(raw)
         return raw.decode('utf-8', 'replace').splitlines()
 
+    @staticmethod
+    def day_of(fight):
+        return fight.get('start', '')[:10]
+
     def load(self):
         try:
             lines = self.read_new_lines()
@@ -1792,14 +1851,40 @@ class HistoryPage(QWidget):
                 pass
         if not added:
             return
-
-        selected = self.fight_list.currentIndex().row()
         self.fights += added
         self.fights.sort(key=lambda fight: fight.get('start', ''))
+        self.fill_days()
+
+    def fill_days(self):
+        counts = {}
+        for fight in self.fights:
+            day = self.day_of(fight)
+            counts[day] = counts.get(day, 0) + 1
+        days = sorted(counts, reverse=True)
+        current = self.day_choice.currentData()
+        follow_newest = current is None or self.day_choice.currentIndex() == 0
+        self.day_choice.blockSignals(True)
+        self.day_choice.clear()
+        for day in days:
+            label = 'Today' if day == time.strftime('%Y-%m-%d') else day
+            self.day_choice.addItem(f'{label}  ({counts[day]} fights)', day)
+        index = 0 if follow_newest else max(0, self.day_choice.findData(current))
+        self.day_choice.setCurrentIndex(index)
+        self.day_choice.blockSignals(False)
+        self.show_day()
+
+    def show_day(self):
+        day = self.day_choice.currentData()
+        selected = self.fight_list.currentItem()
+        was_newest = selected is None or self.fight_list.indexOfTopLevelItem(selected) == 0
+        selected_start = None if was_newest else selected.data(0, Qt.UserRole).get('start')
+        fights = [fight for fight in self.fights if self.day_of(fight) == day]
+
         self.fight_list.clear()
-        for fight in reversed(self.fights[-1000:]):
+        select = None
+        for fight in reversed(fights):
             encounter = fight.get('Encounter', {})
-            when = fight.get('start', '')[:16].replace('T', '  ')
+            when = fight.get('start', '')[11:16]
             deaths = sum(int(number(c.get('deaths', 0))) for c in fight.get('Combatant', {}).values())
             columns = (
                 when,
@@ -1813,17 +1898,15 @@ class HistoryPage(QWidget):
             item = QTreeWidgetItem([str(text).strip() for text in columns])
             item.setData(0, Qt.UserRole, fight)
             self.fight_list.addTopLevelItem(item)
+            if selected_start is not None and fight.get('start') == selected_start:
+                select = item
         for column in range(len(self.FIGHT_COLUMNS)):
             self.fight_list.resizeColumnToContents(column)
         self.info.setText(
-            f'{len(self.fights)} fights saved in logs/encounters.jsonl. '
+            f'{len(fights)} fights on this day, {len(self.fights)} saved in total (logs/encounters.jsonl). '
             'Who counts follows the parse filter (Parser page).'
         )
-        if selected <= 0:
-            row = 0
-        else:
-            row = min(selected + len(added), self.fight_list.topLevelItemCount() - 1)
-        self.fight_list.setCurrentItem(self.fight_list.topLevelItem(row))
+        self.fight_list.setCurrentItem(select or self.fight_list.topLevelItem(0))
 
     def show_fight(self, item, _previous=None):
         self.table.setSortingEnabled(False)

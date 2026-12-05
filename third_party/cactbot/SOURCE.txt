@@ -1,0 +1,3 @@
+https://github.com/OverlayPlugin/cactbot
+33896d3e20a0e0e69d5ab3d5b8bc0129a13615bd
+JobMemory.cs: the job structs from plugin/CactbotEventSource/FFXIVProcessIntl.cs, moved into a static class JobMemory.

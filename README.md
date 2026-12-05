@@ -32,7 +32,7 @@ cactbot timelines and callouts run as transparent windows above the game.
 - **Callouts.** cactbot's text-to-speech plays through Google TTS, eSpeak NG or Piper on the audio output you pick.
 - **Start at any time.** With the Deucalion packet source you can start or restart ACTux in the middle of a session.
 - **Fight history.** Every finished fight is kept with per-player numbers and the boss's remaining HP.
-- **FFLogs-ready logs.** Network logs are written in ACT's format, checksums included.
+- **FFLogs-ready logs.** Network logs are written in ACT's format, checksums included, to a folder of your choice.
 - **Anti-AFK.** Optionally keeps the game from logging you out in long login queues.
 - **Safe updates.** The updater checks downloads, tests new versions against your game and can roll back.
 
@@ -120,11 +120,11 @@ Prefer a terminal? `./start.sh` runs the same thing and prints the parser's outp
 | Page | What you can do |
 |---|---|
 | **Overlays** | Add OverlayPlugin and cactbot overlays or any URL. Set position, size, monitor, opacity, zoom and click-through. Changes apply immediately. |
-| **History** | Finished fights with duration, boss HP left, DPS and deaths, plus a per-player table. |
+| **History** | Finished fights of the day (pick earlier days in the Day box) with duration, boss HP left, DPS and deaths, plus a per-player table. |
 | **cactbot** | cactbot's own configuration: triggers, timelines, alert output, callout texts. |
 | **Audio** | Output device, volume, mute, TTS engine, language, voice, speed and a test button. |
 | **Connection** | WebSocket port and the websites allowed to connect. |
-| **Parser** | Who counts in the DPS meter (party, party and alliance, everyone, only you), packet source, encounter timeout, recordings and automatic cleanup. |
+| **Parser** | Who counts in the DPS meter (party, party and alliance, everyone, only you), packet source, encounter timeout, the folder for combat logs and recordings, and automatic cleanup. |
 | **Anti-AFK** | Presses Left Ctrl in the game every couple of minutes, but only while the game is in the background or idle. Works even when the parser isn't updated yet. |
 | **Updates** | Check, install and roll back the parser, Unscrambler and Deucalion. |
 | **Status** | Game, opcodes, packet source, connected overlays and recent errors. Start and stop the parser. |
@@ -225,7 +225,7 @@ your combat data.
 | `update.py`, `install.sh` | installer and updater |
 | `web/overlayplugin/` | OverlayPlugin's bundled overlays (enmity, target bars, miniparse) |
 | `opcodes/` | opcode overrides per game version |
-| `state/`, `logs/` | your settings, history and logs. Network recordings can contain chat, so keep them private. |
+| `state/`, `logs/` | your settings, history and logs (combat logs and recordings go here unless you pick another folder). Recordings can contain chat, so keep them private. |
 
 **Environment variables:** `ACT_PORT` (WebSocket port), `ACT_NO_OVERLAYS=1` and `ACT_NO_SETTINGS=1` (start without
 overlay windows or settings window).
@@ -238,9 +238,7 @@ overlay windows or settings window).
 ACTux is used daily on CachyOS with KDE Plasma 6 (Wayland), XIVLauncher.Core, GE-Proton and umu. Other distributions,
 launchers and compositors should work but haven't been tested yet. Reports are welcome.
 
-Not supported yet:
-- the job details in cactbot's *jobs* overlay (parts of it stay empty)
-- other ACT plugins such as Triggernometry
+Not supported yet: other ACT plugins such as Triggernometry.
 
 ## Credits and licenses
 
@@ -251,6 +249,8 @@ Included in this repository:
 - [OverlayPlugin](https://github.com/OverlayPlugin/OverlayPlugin), MIT: its overlay pages (`web/overlayplugin`), its job
   gauge structures (`third_party/OverlayPlugin/JobGauge`), and ports of its memory readers and extra log lines
   (`host/Enmity.cs`, `host/Extra.cs`)
+- [cactbot](https://github.com/OverlayPlugin/cactbot), Apache-2.0: its job gauge structures for the *jobs* overlay
+  (`third_party/cactbot`)
 - opcode overrides from [IINACT](https://github.com/marzent/IINACT) and OverlayPlugin
 
 Downloaded to your machine by the updater (not part of this repository):

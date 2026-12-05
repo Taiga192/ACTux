@@ -62,6 +62,7 @@ class LiveSession
     Extra extra = null!;
     Deucalion? deucalion;
     ExtraMemory? extraMemory;
+    GaugeMem? jobGauge;
     Process? dumpcap;
     FileStream? recording;
     int midJoin = -1;
@@ -105,6 +106,7 @@ class LiveSession
         versionConstants = Unscrambler.Constants.VersionConstants.ForGameVersion(game.Version);
         keys = Unscrambler.KeyGeneratorFactory.ForGameVersion(game.Version);
         unscrambler = Unscrambler.UnscramblerFactory.ForGameVersion(game.Version);
+        Directory.CreateDirectory(root + "/logs");
         status = new StreamWriter(root + (replay == null ? "/logs/status.log" : "/logs/status_replay.log")) { AutoFlush = true };
 
         var region = Plugin.SetMember(settings.DataCollectionSettings, "RegionID", "Global");
@@ -199,7 +201,8 @@ class LiveSession
         }
         if (replay == null && Settings.Val("recording", true))
         {
-            recording = new FileStream(root + $"/logs/capture_{DateTime.Now:yyyyMMdd_HHmmss}.pcap", new FileStreamOptions
+            var file = Path.Combine(Settings.LogFolder(root), $"capture_{DateTime.Now:yyyyMMdd_HHmmss}.pcap");
+            recording = new FileStream(file, new FileStreamOptions
             {
                 Mode = FileMode.CreateNew,
                 Access = FileAccess.Write,
@@ -481,8 +484,9 @@ class LiveSession
         var me = AllCombatants().FirstOrDefault(x => x.ID == id);
         if (me == null)
             return null;
+        var raw = jobGauge?.ReadRaw();
         return Bridge.PlayerJson(me.ID, me.Level, me.Name, Bridge.JobName(me.Job), me.CurrentHP, me.MaxHP, me.CurrentMP, me.MaxMP,
-            me.PosX, me.PosY, me.PosZ, me.Heading);
+            me.PosX, me.PosY, me.PosZ, me.Heading, JobDetail.From(me.Job, raw), JobDetail.DebugText(raw));
     }
 
     void ConnectMemory()
@@ -510,6 +514,7 @@ class LiveSession
         try
         {
             var gauge = new GaugeMem(memory, game.Base, game.File);
+            jobGauge = gauge;
             StartPoller("jobgauge", 50, () =>
             {
                 if (server.Has("JobGaugeChanged") && gauge.Poll() is { } changed)

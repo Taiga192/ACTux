@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../third_party/OverlayPlugin/JobGauge/*.cs"/>
+    <Compile Include="../third_party/cactbot/*.cs"/>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../third_party/Unscrambler/Unscrambler.csproj"/>

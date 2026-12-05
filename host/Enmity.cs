@@ -464,19 +464,27 @@ class GaugeMem
         Console.WriteLine("job gauge memory: " + (address == IntPtr.Zero ? "not found" : "found"));
     }
 
-    public unsafe JObject? Poll()
+    unsafe object? ReadManager()
     {
         if (address == IntPtr.Zero)
             return null;
         int size = Marshal.SizeOf(ManagerType);
         var buffer = new byte[size];
         memory.ReadBuffer(address, buffer, size);
-        object manager;
         fixed (byte* p = buffer)
-            manager = Marshal.PtrToStructure((IntPtr)p, ManagerType)!;
+            return Marshal.PtrToStructure((IntPtr)p, ManagerType)!;
+    }
 
+    static byte[] RawData(object manager) => (byte[])ManagerType.GetProperty("GetRawGaugeData")!.GetValue(manager)!;
+
+    public byte[]? ReadRaw() => ReadManager() is { } manager ? RawData(manager) : null;
+
+    public JObject? Poll()
+    {
+        if (ReadManager() is not { } manager)
+            return null;
         int job = (byte)ManagerType.GetField("ClassJobID")!.GetValue(manager)!;
-        var raw = (byte[])ManagerType.GetProperty("GetRawGaugeData")!.GetValue(manager)!;
+        var raw = RawData(manager);
         if (job == lastJob && lastRaw != null && raw.AsSpan().SequenceEqual(lastRaw))
             return null;
         lastJob = job;

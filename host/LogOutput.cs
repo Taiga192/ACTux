@@ -22,8 +22,9 @@ class Out : ILogOutput
 
     public Out(string root)
     {
-        Directory.CreateDirectory(root + "/logs");
-        writer = new StreamWriter(root + $"/logs/Network_native_{DateTime.Now:yyyyMMdd_HHmmss}.log") { AutoFlush = true };
+        var folder = Settings.LogFolder(root);
+        Directory.CreateDirectory(folder);
+        writer = new StreamWriter(Path.Combine(folder, $"Network_native_{DateTime.Now:yyyyMMdd_HHmmss}.log")) { AutoFlush = true };
         WriteLine(LogMessageType.Version, DateTime.Now, PluginVersion());
         var filter = Settings.Val("parseFilter", "party") switch
         {
