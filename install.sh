@@ -62,7 +62,7 @@ if [ -n "$notes" ]; then
     printf "Notes:$notes\n\n"
 fi
 
-echo "Next: download ravahn's FFXIV_ACT_Plugin (the parser), Unscrambler and Deucalion from GitHub and build."
+echo "Next: download ravahn's FFXIV_ACT_Plugin (the parser), Unscrambler, Deucalion and Triggernometry from GitHub and build."
 echo "Start FFXIV first if it's installed somewhere unusual (the updater finds the game folder from the running game)."
 python3 update.py || {
     echo "update.py failed (see above)"

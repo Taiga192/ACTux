@@ -30,6 +30,8 @@ cactbot timelines and callouts run as transparent windows above the game.
 - **Overlays above the game.** They are transparent, click-through windows on the monitor of your choice. You can move and
   resize them in the settings window or directly over the game, and on KDE Plasma they hide when the game isn't focused.
 - **Callouts.** cactbot's text-to-speech plays through Google TTS, eSpeak NG or Piper on the audio output you pick.
+- **Triggernometry.** Trigger packs from Triggernometry repositories run in the background, without a window of their
+  own, and speak through the same callouts. You pick packs and switch triggers on and off in the settings window.
 - **Start at any time.** With the Deucalion packet source you can start or restart ACTux in the middle of a session.
 - **Fight history.** Every finished fight is kept with per-player numbers and the boss's remaining HP.
 - **FFLogs-ready logs.** Network logs are written in ACT's format, checksums included, to a folder of your choice.
@@ -45,7 +47,7 @@ cactbot timelines and callouts run as transparent windows above the game.
 | Python 3 with PySide6 and Qt WebEngine, layer-shell-qt | overlays and settings window |
 | mpv, PipeWire (`pactl`) | callouts and sounds |
 | Wireshark's `dumpcap`, your user in the `wireshark` group | network capture without root |
-| umu-launcher (`umu-run`) | Deucalion packet source (recommended) |
+| umu-launcher (`umu-run`) | Deucalion packet source (recommended) and Triggernometry |
 
 **Arch / CachyOS**
 
@@ -122,11 +124,12 @@ Prefer a terminal? `./start.sh` runs the same thing and prints the parser's outp
 | **Overlays** | Add OverlayPlugin and cactbot overlays or any URL. Set position, size, monitor, opacity, zoom and click-through. Changes apply immediately. |
 | **History** | Finished fights of the day (pick earlier days in the Day box) with duration, boss HP left, DPS and deaths, plus a per-player table. |
 | **cactbot** | cactbot's own configuration: triggers, timelines, alert output, callout texts. |
+| **Triggernometry** | Turn Triggernometry on, add trigger repositories from its list or by address, import shared triggers, switch folders and triggers on and off, test a trigger. *Advanced editor…* opens Triggernometry's own editor for writing triggers. |
 | **Audio** | Output device, volume, mute, TTS engine, language, voice, speed and a test button. |
 | **Connection** | WebSocket port and the websites allowed to connect. |
 | **Parser** | Who counts in the DPS meter (party, party and alliance, everyone, only you), packet source, encounter timeout, the folder for combat logs and recordings, and automatic cleanup. |
 | **Anti-AFK** | Presses Left Ctrl in the game every couple of minutes, but only while the game is in the background or idle. Works even when the parser isn't updated yet. |
-| **Updates** | Check, install and roll back the parser, Unscrambler and Deucalion. |
+| **Updates** | Check, install and roll back the parser, Unscrambler and Deucalion, and install Triggernometry. |
 | **Status** | Game, opcodes, packet source, connected overlays and recent errors. Start and stop the parser. |
 | **Console** | The parser's output. |
 
@@ -182,6 +185,11 @@ button. Google TTS needs an internet connection; eSpeak NG and Piper work offlin
 Deucalion may need an update for the new patch. Check **Updates**. Until then, choose *Network capture only* and log in
 after starting ACTux.
 
+**Triggernometry stays on "Starting…".**
+The first start creates a small Wine prefix of its own (in `state/triggernometry/`) and can take a minute. If it never
+finishes, look at `logs/triggers.log` and `logs/triggers-wine.log`. Triggers from repositories can't run scripts or
+start programs; that is Triggernometry's default for downloaded packs.
+
 **Logs from older versions are rejected by FFLogs.**
 Logs written before 2026-12-02 lack checksums. Repair them with `python3 tools/fixlog.py logs/<file>.log`.
 
@@ -208,7 +216,12 @@ game memory ──read-only (process_vm_readv)───────────�
                                        ravahn's FFXIV_ACT_Plugin (unmodified) ──► log lines / combat data
                                                                                               ▼
                        OverlayPlugin-compatible WebSocket (127.0.0.1:10601) ──► overlays (Qt WebEngine windows)
+                                                                                              └──► Triggernometry (Wine)
 ```
+
+Triggernometry runs unmodified as well. A small .NET Framework program takes the place of ACT: it reads log lines,
+zone, combat state and the party list from the WebSocket, and sends speech and sounds back to it. The settings window
+talks to it on 127.0.0.1:10612.
 
 Apart from loading Deucalion, ACTux never writes to the game: memory is only read and the game files are untouched.
 The WebSocket accepts connections only from websites on the allowed list, so other pages open in your browser can't read
@@ -219,6 +232,7 @@ your combat data.
 | `host/` | the parser host (.NET 10): plugin loader, capture, DPS engine, WebSocket server, Deucalion client |
 | `native/` | small C helpers: read-only memory access, running the game's Oodle codec |
 | `bridge/` | `actbridge.exe`, runs in the game's prefix: loads Deucalion, relays its data, anti-AFK |
+| `triggers/`, `triggers.py` | runs Triggernometry headless under Wine (umu) in its own prefix, fed from the WebSocket |
 | `overlays.py`, `overlay/` | overlay windows (PySide6, QML, layer-shell) |
 | `settings.py` | settings window |
 | `tts.py` | callouts and sounds |
@@ -238,7 +252,7 @@ overlay windows or settings window).
 ACTux is used daily on CachyOS with KDE Plasma 6 (Wayland), XIVLauncher.Core, GE-Proton and umu. Other distributions,
 launchers and compositors should work but haven't been tested yet. Reports are welcome.
 
-Not supported yet: other ACT plugins such as Triggernometry.
+Not supported yet: other ACT plugins. Triggernometry's on-screen auras (images and text drawn over the game) are untested.
 
 ## Credits and licenses
 
@@ -256,6 +270,7 @@ Included in this repository:
 Downloaded to your machine by the updater (not part of this repository):
 - [FFXIV_ACT_Plugin](https://github.com/ravahn/FFXIV_ACT_Plugin) by ravahn (closed source, includes Machina and Newtonsoft.Json)
 - [Deucalion](https://github.com/ff14wed/deucalion) by ff14wed, GPL-3.0
+- [Triggernometry](https://github.com/paissaheavyindustries/Triggernometry) by Paissa Heavy Industries, MIT
 
 The anti-AFK feature follows the idea of NightmareXIV's [AntiAfkKick](https://github.com/NightmareXIV/AntiAfkKick); the
 code is independent. Overlays such as cactbot, mopimopi and Kagerou are loaded from their own websites.

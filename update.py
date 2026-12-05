@@ -21,6 +21,7 @@ import gamepath
 RAVAHN_RELEASE = 'https://api.github.com/repos/ravahn/FFXIV_ACT_Plugin/releases/latest'
 UNSCRAMBLER_HEAD = 'https://api.github.com/repos/perchbirdd/Unscrambler/commits/HEAD'
 DEUCALION_RELEASE = 'https://api.github.com/repos/ff14wed/deucalion/releases/latest'
+TRIGGERNOMETRY_RELEASE = 'https://api.github.com/repos/paissaheavyindustries/Triggernometry/releases/latest'
 EXTRA_OPCODES = (
     'https://raw.githubusercontent.com/OverlayPlugin/OverlayPlugin/main/OverlayPlugin.Core/resources/opcodes.jsonc'
 )
@@ -80,6 +81,17 @@ def build_bridge():
     print('building the Deucalion bridge (bridge/out/actbridge.exe)…', flush=True)
     project = ROOT + '/bridge/bridge.csproj'
     result = run('dotnet', 'publish', project, '-c', 'Release', '-o', ROOT + '/bridge/out', '-v', 'q', '-nologo')
+    return result.returncode == 0, (result.stdout + result.stderr)[-1500:]
+
+
+def build_triggers():
+    exe = ROOT + '/triggers/out/actux-triggers.exe'
+    sources = [os.path.join(ROOT, 'triggers', name) for name in os.listdir(ROOT + '/triggers') if name.endswith(('.cs', '.csproj'))]
+    if os.path.exists(exe) and os.path.getmtime(exe) >= max(map(os.path.getmtime, sources)):
+        return True, ''
+    print('building the Triggernometry runner (triggers/out/actux-triggers.exe)…', flush=True)
+    project = ROOT + '/triggers/triggers.csproj'
+    result = run('dotnet', 'build', project, '-c', 'Release', '-o', ROOT + '/triggers/out', '-v', 'q', '-nologo')
     return result.returncode == 0, (result.stdout + result.stderr)[-1500:]
 
 
@@ -179,6 +191,34 @@ def install_deucalion(release):
     json.dump({'version': release['tag_name'], 'sha256': sha256}, open(folder + '/version.json', 'w'))
 
 
+def install_triggernometry(release):
+    asset = next((a for a in release['assets'] if re.fullmatch(r'Triggernometry_[\d_]+\.zip', a['name'])), None)
+    if not asset:
+        raise SystemExit('Triggernometry release has no zip')
+    data = download(asset['browser_download_url'])
+    sha256 = hashlib.sha256(data).hexdigest()
+    check_digest(asset, sha256, 'Triggernometry digest mismatch, aborting')
+    print('triggernometry sha256', sha256, digest_note(asset, sha256))
+    folder = ROOT + '/triggernometry'
+    staging = folder + '/new'
+    shutil.rmtree(staging, ignore_errors=True)
+    os.makedirs(staging)
+    if not unzip(data, staging, lambda name: name if name == 'Triggernometry.dll' else None):
+        raise SystemExit('Triggernometry zip has no Triggernometry.dll')
+    os.replace(staging + '/Triggernometry.dll', folder + '/Triggernometry.dll')
+    shutil.rmtree(staging)
+    json.dump({'version': release['tag_name'], 'sha256': sha256}, open(folder + '/version.json', 'w'))
+
+
+def installed_triggernometry():
+    if not os.path.exists(ROOT + '/triggernometry/Triggernometry.dll'):
+        return None
+    try:
+        return json.load(open(ROOT + '/triggernometry/version.json')).get('version')
+    except (OSError, ValueError):
+        return None
+
+
 def extra_opcodes(version, write):
     path = f'{ROOT}/opcodes/extra/{version}.txt'
     if os.path.exists(path):
@@ -258,10 +298,13 @@ def main():
     ravahn = json.loads(download(RAVAHN_RELEASE))
     unscrambler = json.loads(download(UNSCRAMBLER_HEAD))
     deucalion = json.loads(download(DEUCALION_RELEASE))
+    triggernometry = json.loads(download(TRIGGERNOMETRY_RELEASE))
     ravahn_tag = ravahn['tag_name']
     unscrambler_sha = unscrambler['sha']
     deucalion_tag = deucalion['tag_name']
     deucalion_installed = installed_deucalion()
+    triggernometry_tag = triggernometry['tag_name']
+    triggernometry_installed = installed_triggernometry()
     ravahn_zip = next(
         (a for a in ravahn['assets'] if re.fullmatch(r'FFXIV_ACT_Plugin_[\d.]+\.zip', a['name'])), None
     )
@@ -276,6 +319,10 @@ def main():
         f"latest {unscrambler_sha[:10]} ({commit_date}) {commit_title}"
     )
     print(f"Deucalion    installed {deucalion_installed or 'none'}  latest {deucalion_tag} ({deucalion['published_at'][:10]})")
+    print(
+        f"Triggernometry installed {triggernometry_installed or 'none'}  "
+        f"latest {triggernometry_tag} ({triggernometry['published_at'][:10]})"
+    )
     print('extra opcodes', extra_opcodes(version, '--check' not in sys.argv))
     current_ok, output = verify(ROOT, exe)
     print('\ncurrent install:\n' + output)
@@ -283,8 +330,13 @@ def main():
     new_ravahn = bool(ravahn_zip) and installed.get('ravahn') != ravahn_tag
     new_unscrambler = installed.get('unscrambler') != unscrambler_sha
     new_deucalion = deucalion_installed != deucalion_tag
+    new_triggernometry = triggernometry_installed != triggernometry_tag
     needs_host_build = new_ravahn or new_unscrambler
-    if not (needs_host_build or new_deucalion):
+    if triggernometry_installed and '--check' not in sys.argv:
+        ok, output = build_triggers()
+        if not ok:
+            print('Triggernometry runner build failed:\n' + output)
+    if not (needs_host_build or new_deucalion or new_triggernometry):
         print('up to date' if current_ok else 'no update available yet')
         return 0 if current_ok else 3
     if '--check' in sys.argv:
@@ -304,6 +356,13 @@ def main():
             f'https://github.com/ff14wed/deucalion/releases/tag/{deucalion_tag}',
             '(GPL-3, loaded into the game for the "Deucalion" packet source)',
         )
+    if new_triggernometry:
+        print(
+            '  Triggernometry',
+            triggernometry_tag,
+            f'https://github.com/paissaheavyindustries/Triggernometry/releases/tag/{triggernometry_tag}',
+            '(MIT, runs under Wine for trigger packs)',
+        )
     if not sys.stdin.isatty() and '--gui' not in sys.argv:
         print('not a terminal: nothing installed')
         return 10
@@ -315,11 +374,21 @@ def main():
 
     if new_deucalion:
         install_deucalion(deucalion)
+    if new_triggernometry:
+        install_triggernometry(triggernometry)
     ok, output = build_bridge()
     if not ok:
         print('bridge build failed (Deucalion source will not work):\n' + output)
+    ok, output = build_triggers()
+    if not ok:
+        print('Triggernometry runner build failed:\n' + output)
     if not needs_host_build:
-        print('installed. A game that already has Deucalion loaded keeps the old one until it restarts.')
+        notes = []
+        if new_deucalion:
+            notes.append('A game that already has Deucalion loaded keeps the old one until it restarts.')
+        if new_triggernometry:
+            notes.append('A running Triggernometry picks up the new version when ACTux restarts.')
+        print(' '.join(['installed.'] + notes))
         return 0
     if host_running():
         raise SystemExit('stop start.sh first')

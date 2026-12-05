@@ -32,6 +32,7 @@ fi
 
 [ -n "$ACT_NO_OVERLAYS" ] || ACT_HOST_PID=$$ setsid ../overlays.py >../logs/overlays.log 2>&1 </dev/null &
 setsid ../antiafk.py >/dev/null 2>>../logs/antiafk.err </dev/null &
+setsid ../triggers.py start --if-enabled >/dev/null 2>>../logs/triggers.err </dev/null &
 [ -n "$ACT_NO_SETTINGS" ] || setsid ../settings.py >../logs/settings.log 2>&1 </dev/null &
 
 if [ -t 1 ]; then
