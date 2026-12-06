@@ -11,6 +11,7 @@ CONFIG_DIR = os.path.dirname(CONFIG_FILE)
 PID_FILE = CONFIG_FILE + '.pid'
 RELOAD_FILE = os.path.join(CONFIG_DIR, 'reload-overlays')
 ALLOWED_ORIGINS = os.path.join(CONFIG_DIR, 'allowed-origins.txt')
+SETTINGS_FILE = ROOT + '/state/settings.json'
 GEOMETRY = ('x', 'y', 'w', 'h')
 DEFAULT_CONFIG = {
     'screen': '',
@@ -306,6 +307,29 @@ report();
             self.kwin_scripting().call('unloadScript', self.SCRIPT_NAME)
 
 
+def host_port():
+    if os.environ.get('ACT_PORT'):
+        return int(os.environ['ACT_PORT'])
+    try:
+        return int(json.load(open(SETTINGS_FILE)).get('port', 10601))
+    except (OSError, ValueError):
+        return 10601
+
+
+def listening(port):
+    wanted = f':{port:04X}'
+    for table in ('/proc/net/tcp', '/proc/net/tcp6'):
+        try:
+            lines = open(table).read().splitlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            fields = line.split()
+            if len(fields) > 3 and fields[1].endswith(wanted) and fields[3] == '0A':
+                return True
+    return False
+
+
 def move_old_storage():
     folder = os.path.expanduser('~/.local/share/overlays.py/QtWebEngine')
     old, new = folder + '/act-native', folder + '/ACTux'
@@ -331,6 +355,12 @@ class Overlays:
         self.applied = {}
         self.config_changed = None
         self.reload_changed = modified(RELOAD_FILE)
+        self.port = host_port()
+        self.host_up = listening(self.port)
+        self.host_timer = QTimer()
+        self.host_timer.setInterval(1000)
+        self.host_timer.timeout.connect(self.check_host)
+        self.host_timer.start()
 
         self.sync_later = QTimer()
         self.sync_later.setSingleShot(True)
@@ -411,6 +441,13 @@ class Overlays:
             self.reload_changed = changed
             log('reloading all overlays (cactbot settings changed)')
             self.controller.reloadAll.emit()
+
+    def check_host(self):
+        up = listening(self.port)
+        if up and not self.host_up:
+            log('host is up: reloading all overlays')
+            self.controller.reloadAll.emit()
+        self.host_up = up
 
 
 def main():
