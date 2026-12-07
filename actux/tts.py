@@ -9,7 +9,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 SETTINGS_FILE = ROOT + '/state/settings.json'
 CACHE = ROOT + '/state/tts-cache'
 DEFAULTS = {

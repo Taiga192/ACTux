@@ -527,7 +527,7 @@ class Server
             {
                 var start = new ProcessStartInfo("python3") { UseShellExecute = false };
                 start.ArgumentList.Add("-I");
-                start.ArgumentList.Add(root + "/tts.py");
+                start.ArgumentList.Add(root + "/actux/tts.py");
                 foreach (var arg in args)
                     start.ArgumentList.Add(arg);
                 using var process = Process.Start(start);

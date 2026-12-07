@@ -6,8 +6,8 @@ import socket
 import subprocess
 import sys
 import time
+from paths import ROOT
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
 STATE = ROOT + '/state'
 SETTINGS_FILE = STATE + '/settings.json'
 CONFIG = STATE + '/triggernometry/config'

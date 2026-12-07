@@ -1,7 +1,7 @@
 import glob
 import os
+from paths import ROOT
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
 REMEMBERED = ROOT + '/state/gamedir.txt'
 HOME = os.path.expanduser('~')
 GAME_FOLDER = 'FINAL FANTASY XIV - A Realm Reborn/game'

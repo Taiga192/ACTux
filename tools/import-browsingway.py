@@ -173,7 +173,7 @@ def start_overlays():
     if host:
         environment['ACT_HOST_PID'] = str(host)
     subprocess.Popen(
-        [ROOT + '/overlays.py'],
+        [ROOT + '/actux/overlays.py'],
         cwd=ROOT,
         env=environment,
         start_new_session=True,

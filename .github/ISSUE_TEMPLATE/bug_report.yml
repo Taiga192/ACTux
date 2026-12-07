@@ -1,0 +1,61 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - Parser / DPS numbers
+        - Overlays
+        - cactbot
+        - Triggernometry
+        - Callouts and sounds
+        - Anti-AFK
+        - Updates
+        - Settings window
+        - Installation
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: ACTux build
+      description: Shown on the About page of the settings window.
+      placeholder: Build 93af12d from 2026-12-07
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Packet source
+      description: Parser page.
+      options:
+        - Deucalion, network as backup
+        - Network capture only
+        - Not sure
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Distribution, desktop, launcher and Proton version.
+      placeholder: CachyOS, KDE Plasma 6 (Wayland), XIVLauncher.Core, GE-Proton 10-25
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >
+        Relevant lines from logs/host.log, overlays.log, settings.log, update.log or triggers.log.
+        Never attach recordings (*.pcap) or combat logs (Network_*.log): they contain chat and other players' names.
+      render: text

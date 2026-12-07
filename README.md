@@ -19,6 +19,7 @@ cactbot timelines and callouts run as transparent windows above the game.
 - [Uninstalling](#uninstalling)
 - [How it works](#how-it-works)
 - [Project status](#project-status)
+- [Contributing](#contributing)
 - [Credits and licenses](#credits-and-licenses)
 
 ## Features
@@ -177,7 +178,7 @@ develop in is left alone. The result of the last automatic run is in `logs/updat
 The **Notifications** page collects update news and problems: new versions, failed updates, a game patch the parser
 doesn't support yet. New ones also pop up when the settings window is open (or the next time you open it).
 
-From a terminal: `./update.py`, `./update.py --check` or `./update.py --rollback`.
+From a terminal: `actux/update.py`, `actux/update.py --check` or `actux/update.py --rollback`.
 
 ## Troubleshooting
 
@@ -247,26 +248,7 @@ Apart from loading Deucalion, ACTux never writes to the game: memory is only rea
 The WebSocket accepts connections only from websites on the allowed list, so other pages open in your browser can't read
 your combat data.
 
-| Path | Contents |
-|---|---|
-| `host/` | the parser host (.NET 10): plugin loader, capture, DPS engine, WebSocket server, Deucalion client |
-| `native/` | small C helpers: read-only memory access, running the game's Oodle codec |
-| `bridge/` | `actbridge.exe`, runs in the game's prefix: loads Deucalion, relays its data, anti-AFK |
-| `triggers/`, `triggers.py` | runs Triggernometry headless under Wine (umu) in its own prefix, fed from the WebSocket |
-| `overlays.py`, `overlay/` | overlay windows (PySide6, QML, layer-shell) |
-| `settings.py` | settings window |
-| `tts.py` | callouts and sounds |
-| `update.py`, `install.sh` | installer and updater |
-| `autoupdate.py`, `restart.py`, `notifications.py` | background update checks, restarting ACTux, notifications |
-| `web/overlayplugin/` | OverlayPlugin's bundled overlays (enmity, target bars, miniparse) |
-| `opcodes/` | opcode overrides per game version |
-| `state/`, `logs/` | your settings, history and logs (combat logs and recordings go here unless you pick another folder). Recordings can contain chat, so keep them private. |
-
-**Environment variables:** `ACT_PORT` (WebSocket port), `ACT_NO_OVERLAYS=1` and `ACT_NO_SETTINGS=1` (start without
-overlay windows or settings window).
-
-**Testing modes:** `dotnet host/out-new/acthost.dll replay <pcap>` re-parses a recording, and
-`dotnet host/out-new/acthost.dll check <path to ffxiv_dx11.exe>` runs the compatibility checks.
+More detail, the folder layout and how to test without the game: [docs/architecture.md](docs/architecture.md).
 
 ## Project status
 
@@ -274,6 +256,13 @@ ACTux is used daily on CachyOS with KDE Plasma 6 (Wayland), XIVLauncher.Core, GE
 launchers and compositors should work but haven't been tested yet. Reports are welcome.
 
 Not supported yet: other ACT plugins. Triggernometry's on-screen auras (images and text drawn over the game) are untested.
+
+## Contributing
+
+Found a bug? Use **Report a bug** on the **About** page, or open an issue at
+https://github.com/Taiga192/ACTux/issues. Fixes, testing on other setups and new features are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to get started, and [docs/architecture.md](docs/architecture.md) for how
+ACTux is put together.
 
 ## Credits and licenses
 

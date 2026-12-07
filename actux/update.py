@@ -11,14 +11,13 @@ import time
 import urllib.request
 import zipfile
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
-INSTALLED = ROOT + '/state/installed.json'
-SETTINGS_FILE = ROOT + '/state/settings.json'
-PREVIOUS = ROOT + '/state/previous'
-STAGING = ROOT + '/state/staging'
-sys.path.insert(0, ROOT)
 import gamepath
 import notifications
+from paths import APP, ROOT, SETTINGS_FILE, STATE
+
+INSTALLED = STATE + '/installed.json'
+PREVIOUS = STATE + '/previous'
+STAGING = STATE + '/staging'
 
 RAVAHN_RELEASE = 'https://api.github.com/repos/ravahn/FFXIV_ACT_Plugin/releases/latest'
 UNSCRAMBLER_HEAD = 'https://api.github.com/repos/perchbirdd/Unscrambler/commits/HEAD'
@@ -127,6 +126,15 @@ def actux_changes_waiting():
         return 0
     count = git('rev-list', '--count', 'HEAD..@{upstream}')
     return int(count.stdout.strip() or 0) if count.returncode == 0 else 0
+
+
+def host_outdated():
+    built = ROOT + '/host/out-new/acthost.dll'
+    if not os.path.exists(built) or os.path.exists(ROOT + '/host/out-next/acthost.dll'):
+        return False
+    folder = ROOT + '/host'
+    sources = [os.path.join(folder, name) for name in os.listdir(folder) if name.endswith(('.cs', '.csproj'))]
+    return bool(sources) and os.path.getmtime(built) < max(map(os.path.getmtime, sources))
 
 
 def rebuild_after_update():
@@ -377,7 +385,10 @@ def main():
         if '--rebuild' in sys.argv:
             rebuild_after_update()
         elif update_actux():
-            os.execv(sys.executable, [sys.executable, ROOT + '/update.py', '--auto', '--rebuild'])
+            os.execv(sys.executable, [sys.executable, APP + '/update.py', '--auto', '--rebuild'])
+        elif host_outdated():
+            print('the host sources are newer than its build: rebuilding', flush=True)
+            rebuild_after_update()
     elif '--check' not in sys.argv and update_actux():
         rebuild_after_update()
         print('Restart ACTux to use the new version.')
@@ -545,11 +556,12 @@ def main():
     return 0
 
 
-if AUTOMATIC:
-    try:
-        sys.exit(main())
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        print('update check failed:', error)
-        notifications.add('Updates', f'Checking for updates failed: {error}')
-        sys.exit(1)
-sys.exit(main())
+if __name__ == '__main__':
+    if AUTOMATIC:
+        try:
+            sys.exit(main())
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print('update check failed:', error)
+            notifications.add('Updates', f'Checking for updates failed: {error}')
+            sys.exit(1)
+    sys.exit(main())

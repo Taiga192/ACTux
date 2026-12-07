@@ -19,15 +19,15 @@ cd "$root/host" || exit 1
 mkdir -p ../logs
 
 if pgrep -f 'acthost[.]dll live' >/dev/null; then
-    [ -n "$ACT_NO_SETTINGS" ] || setsid ../settings.py >>../logs/settings.log 2>&1 </dev/null &
+    [ -n "$ACT_NO_SETTINGS" ] || setsid ../actux/settings.py >>../logs/settings.log 2>&1 </dev/null &
     echo "ACTux is already running"
     exit 0
 fi
 
 if [ -t 1 ]; then
-    python3 ../update.py --auto </dev/null
+    python3 ../actux/update.py --auto </dev/null
 else
-    python3 ../update.py --auto >../logs/update.log 2>&1 </dev/null
+    python3 ../actux/update.py --auto >../logs/update.log 2>&1 </dev/null
 fi
 
 if [ -f out-next/acthost.dll ]; then
@@ -36,11 +36,11 @@ if [ -f out-next/acthost.dll ]; then
     mv out-next out-new
 fi
 
-[ -n "$ACT_NO_OVERLAYS" ] || ACT_HOST_PID=$$ setsid ../overlays.py >../logs/overlays.log 2>&1 </dev/null &
-setsid ../antiafk.py >/dev/null 2>>../logs/antiafk.err </dev/null &
-ACT_HOST_PID=$$ setsid ../autoupdate.py >/dev/null 2>>../logs/autoupdate.err </dev/null &
-setsid ../triggers.py start --if-enabled >/dev/null 2>>../logs/triggers.err </dev/null &
-[ -n "$ACT_NO_SETTINGS" ] || setsid ../settings.py >../logs/settings.log 2>&1 </dev/null &
+[ -n "$ACT_NO_OVERLAYS" ] || ACT_HOST_PID=$$ setsid ../actux/overlays.py >../logs/overlays.log 2>&1 </dev/null &
+setsid ../actux/antiafk.py >/dev/null 2>>../logs/antiafk.err </dev/null &
+ACT_HOST_PID=$$ setsid ../actux/autoupdate.py >/dev/null 2>>../logs/autoupdate.err </dev/null &
+setsid ../actux/triggers.py start --if-enabled >/dev/null 2>>../logs/triggers.err </dev/null &
+[ -n "$ACT_NO_SETTINGS" ] || setsid ../actux/settings.py >../logs/settings.log 2>&1 </dev/null &
 
 if [ -t 1 ]; then
     exec dotnet out-new/acthost.dll live

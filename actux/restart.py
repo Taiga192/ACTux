@@ -6,8 +6,8 @@ import sys
 import time
 
 import triggers
+from paths import APP, ROOT
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
 STATE = ROOT + '/state'
 LOG = ROOT + '/logs/restart.log'
 
@@ -45,7 +45,7 @@ def host_pids():
 
 
 def script_pids(name):
-    wanted = os.path.join(ROOT, name)
+    wanted = os.path.join(APP, name)
     found = []
     for pid, arguments in processes():
         if pid == os.getpid() or len(arguments) < 2 or b'python' not in os.path.basename(arguments[0]):

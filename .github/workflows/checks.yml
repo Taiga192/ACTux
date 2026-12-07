@@ -1,0 +1,35 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pyflakes
+      - run: pyflakes actux
+      - run: sh -n start.sh && sh -n install.sh
+
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: gcc -O2 -shared -fPIC -o /tmp/libk32.so native/k32.c
+      - run: gcc -O2 -shared -fPIC -o /tmp/liboodle.so native/oodle.c
+
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish bridge/bridge.csproj -c Release -o /tmp/bridge -nologo
+      - run: dotnet build triggers/triggers.csproj -c Release -o /tmp/triggers -nologo
+      - run: dotnet build tools/extract/extract.csproj -o /tmp/extract -nologo

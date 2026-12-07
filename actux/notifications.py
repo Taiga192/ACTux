@@ -3,8 +3,8 @@ import json
 import os
 import time
 from contextlib import contextmanager
+from paths import ROOT
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
 FILE = ROOT + '/state/notifications.json'
 LOCK = ROOT + '/state/notifications.lock'
 KEEP = 100

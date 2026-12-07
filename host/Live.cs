@@ -86,7 +86,7 @@ class LiveSession
         var (opcodes, opcodeSource) = Check.Opcodes(root, game.Version);
         if (opcodes == null)
         {
-            Console.WriteLine("NOT READY: " + opcodeSource + "\nRun ./update.py to look for updates.");
+            Console.WriteLine("NOT READY: " + opcodeSource + "\nRun actux/update.py to look for updates.");
             return 3;
         }
         Console.WriteLine("opcodes: " + opcodeSource);

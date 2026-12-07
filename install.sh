@@ -64,8 +64,8 @@ fi
 
 echo "Next: download ravahn's FFXIV_ACT_Plugin (the parser), Unscrambler, Deucalion and Triggernometry from GitHub and build."
 echo "Start FFXIV first if it's installed somewhere unusual (the updater finds the game folder from the running game)."
-python3 update.py || {
-    echo "update.py failed (see above)"
+python3 actux/update.py || {
+    echo "actux/update.py failed (see above)"
     exit 1
 }
 

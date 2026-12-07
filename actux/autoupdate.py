@@ -7,8 +7,8 @@ import time
 
 import gamepath
 import notifications
+from paths import APP, ROOT
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
 STATE = ROOT + '/state'
 PID_FILE = STATE + '/autoupdate.pid'
 NOTIFIED = STATE + '/autoupdate-notified.txt'
@@ -60,7 +60,7 @@ def what_is_new(lines):
 def check():
     try:
         result = subprocess.run(
-            [sys.executable, ROOT + '/update.py', '--check'],
+            [sys.executable, APP + '/update.py', '--check'],
             cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600,
         )
     except (OSError, subprocess.SubprocessError) as error:

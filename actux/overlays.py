@@ -5,13 +5,13 @@ import signal
 import sys
 from urllib.parse import urlsplit
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
-CONFIG_FILE = os.environ.get('ACT_OVERLAYS') or ROOT + '/state/overlays.json'
+from paths import APP, ROOT, SETTINGS_FILE, STATE
+
+CONFIG_FILE = os.environ.get('ACT_OVERLAYS') or STATE + '/overlays.json'
 CONFIG_DIR = os.path.dirname(CONFIG_FILE)
 PID_FILE = CONFIG_FILE + '.pid'
 RELOAD_FILE = os.path.join(CONFIG_DIR, 'reload-overlays')
 ALLOWED_ORIGINS = os.path.join(CONFIG_DIR, 'allowed-origins.txt')
-SETTINGS_FILE = ROOT + '/state/settings.json'
 GEOMETRY = ('x', 'y', 'w', 'h')
 DEFAULT_CONFIG = {
     'screen': '',
@@ -350,7 +350,7 @@ class Overlays:
         profile.setOffTheRecord(False)
         self.controller = Controller(profile)
         self.engine = QQmlApplicationEngine()
-        self.component = QQmlComponent(self.engine, QUrl.fromLocalFile(ROOT + '/overlay/Overlay.qml'))
+        self.component = QQmlComponent(self.engine, QUrl.fromLocalFile(APP + '/overlay/Overlay.qml'))
         self.windows = {}
         self.applied = {}
         self.config_changed = None
@@ -488,4 +488,5 @@ def main():
     os._exit(exit_code)
 
 
-main()
+if __name__ == '__main__':
+    main()

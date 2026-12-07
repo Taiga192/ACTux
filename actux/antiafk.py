@@ -6,8 +6,8 @@ import subprocess
 import sys
 import threading
 import time
+from paths import ROOT
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
 STATE = ROOT + '/state'
 SETTINGS_FILE = STATE + '/settings.json'
 PID_FILE = STATE + '/antiafk.pid'
