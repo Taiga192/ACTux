@@ -35,6 +35,7 @@ class Bridge
         try
         {
             File.Delete(server.Root + "/state/zone.txt");
+            File.Delete(server.Root + "/state/combat.txt");
         }
         catch (IOException) { }
         parser.LogFileChanged(false);
@@ -159,12 +160,14 @@ class Bridge
         }
     }
 
-    void SaveZoneName()
+    void SaveZoneName() => SaveState("zone.txt", zone);
+
+    void SaveState(string name, string text)
     {
         try
         {
-            var file = S.Root + "/state/zone.txt";
-            File.WriteAllText(file + ".tmp", zone);
+            var file = S.Root + "/state/" + name;
+            File.WriteAllText(file + ".tmp", text);
             File.Move(file + ".tmp", file, true);
         }
         catch (IOException) { }
@@ -245,6 +248,7 @@ class Bridge
         {
             lastCombat = combat;
             lastGameCombat = gameCombat;
+            SaveState("combat.txt", combat || gameCombat ? "1" : "0");
             S.Emit(new JObject { ["type"] = "InCombat", ["inACTCombat"] = combat, ["inGameCombat"] = gameCombat });
             S.Detail("onInCombatChangedEvent", new JObject { ["inACTCombat"] = combat, ["inGameCombat"] = gameCombat });
         }

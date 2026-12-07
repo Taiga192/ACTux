@@ -24,6 +24,12 @@ if pgrep -f 'acthost[.]dll live' >/dev/null; then
     exit 0
 fi
 
+if [ -t 1 ]; then
+    python3 ../update.py --auto </dev/null
+else
+    python3 ../update.py --auto >../logs/update.log 2>&1 </dev/null
+fi
+
 if [ -f out-next/acthost.dll ]; then
     rm -rf out-prev
     [ -d out-new ] && mv out-new out-prev
@@ -32,6 +38,7 @@ fi
 
 [ -n "$ACT_NO_OVERLAYS" ] || ACT_HOST_PID=$$ setsid ../overlays.py >../logs/overlays.log 2>&1 </dev/null &
 setsid ../antiafk.py >/dev/null 2>>../logs/antiafk.err </dev/null &
+ACT_HOST_PID=$$ setsid ../autoupdate.py >/dev/null 2>>../logs/autoupdate.err </dev/null &
 setsid ../triggers.py start --if-enabled >/dev/null 2>>../logs/triggers.err </dev/null &
 [ -n "$ACT_NO_SETTINGS" ] || setsid ../settings.py >../logs/settings.log 2>&1 </dev/null &
 

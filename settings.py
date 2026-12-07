@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+import html
 import json
 import os
 import signal
@@ -13,6 +14,8 @@ from xml.etree import ElementTree
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import gamepath
+import notifications
+import restart
 import triggers
 from PySide6.QtCore import (
     QCoreApplication,
@@ -27,7 +30,7 @@ from PySide6.QtCore import (
     QUrl,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QPainter, QPalette, QPen, QTextCursor
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPalette, QPen, QTextCursor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -49,6 +52,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSlider,
     QSpinBox,
     QSplitter,
@@ -88,6 +92,7 @@ DEFAULTS = {
     'antiAfk': False,
     'antiAfkSeconds': 120,
     'triggernometry': {'enabled': False},
+    'autoUpdate': True,
 }
 OVERLAY_DEFAULTS = {
     'name': '',
@@ -1372,11 +1377,29 @@ class UpdatesPage(QWidget):
     def __init__(self, main_window):
         super().__init__()
         self.process = None
+        self.restart_after = False
         layout = QVBoxLayout(self)
         layout.addWidget(heading('Updates'))
         self.versions = QLabel()
-        self.show_versions()
+        self.versions.setWordWrap(True)
         layout.addWidget(self.versions)
+
+        self.automatic = QCheckBox('Install updates when ACTux starts')
+        self.automatic.setChecked(bool(main_window.settings['autoUpdate']))
+        self.automatic.toggled.connect(lambda enabled: main_window.put(('autoUpdate',), enabled))
+        layout.addWidget(self.automatic)
+        layout.addWidget(
+            hint(
+                'Updates ACTux itself from GitHub, and the parser, Unscrambler, Deucalion and Triggernometry. '
+                'While it runs, ACTux checks every 30 minutes and right after a game patch, and tells you under '
+                'Notifications when something new is out. It never restarts on its own: install with "Restart now" '
+                'there, or the next time you start ACTux. '
+                'Everything is built and tested first; if that fails, the current version keeps running.'
+            )
+        )
+        self.last_run = hint('')
+        layout.addWidget(self.last_run)
+        self.show_versions()
 
         row = QHBoxLayout()
         self.buttons = []
@@ -1409,15 +1432,23 @@ class UpdatesPage(QWidget):
         layout.addWidget(
             hint(
                 'Installing builds and checks a staging copy first and only switches over when the checks pass. '
-                'Restart the host afterwards.'
+                'ACTux asks to restart afterwards.'
             )
         )
 
     def show_versions(self):
         versions = read_json(STATE + '/installed.json', {})
-        self.versions.setText(
-            f'FFXIV_ACT_Plugin {versions.get("ravahn", "?")}, Unscrambler {versions.get("unscrambler", "?")[:10]}'
-        )
+        parts = [
+            f'ACTux {actux_version()}',
+            f'FFXIV_ACT_Plugin {versions.get("ravahn", "?")}',
+            f'Unscrambler {versions.get("unscrambler", "?")[:10]}',
+        ]
+        for name, folder in (('Deucalion', 'deucalion'), ('Triggernometry', 'triggernometry')):
+            version = read_json(f'{ROOT}/{folder}/version.json', {}).get('version')
+            if version:
+                parts.append(f'{name} {version}')
+        self.versions.setText(', '.join(parts))
+        self.last_run.setText(last_automatic_update())
 
     def set_asking(self, asking):
         self.yes.setVisible(asking)
@@ -1433,12 +1464,13 @@ class UpdatesPage(QWidget):
                 self,
                 'Stop host',
                 'The host has to be stopped to change versions. Stop it now?\n'
-                'Start it again afterwards (Status page or start.sh), then relog.',
+                'Do not do this in the middle of a fight.',
             )
             if answer != QMessageBox.Yes:
                 return
             os.kill(host, signal.SIGTERM)
             wait_until_gone(host_pid)
+        self.restart_after = arguments != ['--check']
 
         self.output.clear()
         self.process = QProcess(self)
@@ -1479,6 +1511,202 @@ class UpdatesPage(QWidget):
         for button in self.buttons:
             button.setEnabled(True)
         self.process = None
+        asked, self.restart_after = self.restart_after, False
+        if asked:
+            answer = QMessageBox.question(
+                self, 'Restart ACTux', 'Restart ACTux now to use the new version?', QMessageBox.Yes | QMessageBox.No
+            )
+            if answer == QMessageBox.Yes:
+                restart_actux(self, update=False)
+
+
+class NotificationsPage(QWidget):
+    def __init__(self, main_window):
+        super().__init__()
+        self.main_window = main_window
+        self.signature = None
+        layout = QVBoxLayout(self)
+        row = QHBoxLayout()
+        row.addWidget(heading('Notifications'), 1)
+        self.clear = QPushButton('Clear all')
+        self.clear.clicked.connect(self.clear_all)
+        row.addWidget(self.clear)
+        layout.addLayout(row)
+
+        self.empty = hint('Nothing new. Update news and problems ACTux runs into show up here.')
+        layout.addWidget(self.empty)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        self.cards = QWidget()
+        self.cards_layout = QVBoxLayout(self.cards)
+        self.cards_layout.setContentsMargins(0, 0, 0, 0)
+        self.cards_layout.addStretch(1)
+        scroll.setWidget(self.cards)
+        layout.addWidget(scroll, 1)
+
+    def refresh(self, items):
+        signature = [(item.get('id'), item.get('text')) for item in items]
+        if signature == self.signature:
+            return
+        self.signature = signature
+        while self.cards_layout.count() > 1:
+            widget = self.cards_layout.takeAt(0).widget()
+            if widget:
+                widget.deleteLater()
+        for item in reversed(items):
+            self.cards_layout.insertWidget(self.cards_layout.count() - 1, self.card(item))
+        self.empty.setVisible(not items)
+        self.clear.setEnabled(bool(items))
+
+    def card(self, item):
+        frame = QFrame()
+        frame.setFrameShape(QFrame.StyledPanel)
+        layout = QVBoxLayout(frame)
+        top = QHBoxLayout()
+        title = QLabel(item.get('title', ''))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        top.addWidget(title, 1)
+        top.addWidget(QLabel(time.strftime('%Y-%m-%d %H:%M', time.localtime(item.get('time', 0)))))
+        layout.addLayout(top)
+        text = QLabel(item.get('text', ''))
+        text.setWordWrap(True)
+        text.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(text)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        if item.get('action') == 'restart':
+            restart_button = QPushButton('Restart now')
+            restart_button.clicked.connect(lambda: restart_actux(self, update=True))
+            buttons.addWidget(restart_button)
+        dismiss = QPushButton('Dismiss')
+        dismiss.clicked.connect(lambda: self.dismiss(item.get('id')))
+        buttons.addWidget(dismiss)
+        layout.addLayout(buttons)
+        return frame
+
+    def dismiss(self, identifier):
+        notifications.dismiss(identifier)
+        self.main_window.check_notifications()
+
+    def clear_all(self):
+        notifications.dismiss_all()
+        self.main_window.check_notifications()
+
+
+def in_combat():
+    try:
+        return host_pid() is not None and open(STATE + '/combat.txt').read().strip() == '1'
+    except OSError:
+        return False
+
+
+def restart_actux(parent, update):
+    if in_combat():
+        answer = QMessageBox.warning(
+            parent,
+            'In combat',
+            'You are in combat. Restarting now stops the parser, overlays and triggers for the rest of this fight.\n'
+            'Restart anyway?',
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if answer != QMessageBox.Yes:
+            return
+    restart.detach('update' if update else 'asked to', update=update)
+
+
+class AboutPage(QWidget):
+    GITHUB = 'https://github.com/Taiga192/ACTux'
+    KOFI = 'https://ko-fi.com/taiga192'
+
+    def __init__(self, main_window):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.addWidget(heading('About'))
+
+        top = QHBoxLayout()
+        icon = QLabel()
+        icon.setPixmap(app_icon().pixmap(64, 64))
+        top.addWidget(icon)
+        name = QVBoxLayout()
+        title = QLabel(APP_NAME)
+        font = title.font()
+        font.setPointSizeF(font.pointSizeF() * 1.8)
+        font.setBold(True)
+        title.setFont(font)
+        name.addWidget(title)
+        self.version = QLabel()
+        self.version.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        name.addWidget(self.version)
+        top.addLayout(name, 1)
+        layout.addLayout(top)
+
+        layout.addWidget(hint('A native Linux parser, overlays and triggers for FFXIV. MIT licensed.'))
+
+        for label, text, url in (
+            ('Source code and issues', 'GitHub', self.GITHUB),
+            ('Like ACTux?', 'Buy me a coffee', self.KOFI),
+        ):
+            row = QHBoxLayout()
+            caption = QLabel(label)
+            caption.setMinimumWidth(170)
+            row.addWidget(caption)
+            button = QPushButton(text)
+            button.clicked.connect(lambda _, url=url: QDesktopServices.openUrl(QUrl(url)))
+            row.addWidget(button)
+            link = QLabel(f'<a href="{url}">{url}</a>')
+            link.setOpenExternalLinks(True)
+            row.addWidget(link)
+            row.addStretch(1)
+            layout.addLayout(row)
+        layout.addStretch(1)
+
+    def showEvent(self, event):
+        self.version.setText(build_version())
+        super().showEvent(event)
+
+
+def build_version():
+    try:
+        result = subprocess.run(
+            ['git', '-C', ROOT, 'log', '-1', '--format=%h %cs'], capture_output=True, text=True, timeout=5
+        )
+        dirty = subprocess.run(
+            ['git', '-C', ROOT, 'status', '--porcelain', '--untracked-files=no'],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 'Build unknown'
+    parts = result.stdout.split()
+    if result.returncode or len(parts) < 2:
+        return 'Build unknown'
+    text = f'Build {parts[0]} from {parts[1]}'
+    return text + ', with local changes' if dirty.stdout.strip() else text
+
+
+def actux_version():
+    try:
+        result = subprocess.run(
+            ['git', '-C', ROOT, 'log', '-1', '--format=%h (%cs)'], capture_output=True, text=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        return '?'
+    return result.stdout.strip() or '?'
+
+
+def last_automatic_update():
+    path = LOGS + '/update.log'
+    try:
+        lines = [line for line in open(path).read().splitlines() if line.strip()]
+        when = time.strftime('%Y-%m-%d %H:%M', time.localtime(os.path.getmtime(path)))
+    except OSError:
+        return ''
+    outcomes = ('Updates installed', 'ACTux was updated', 'An update', 'update check failed', 'up to date', 'no update')
+    summary = next((line for line in reversed(lines) if line.startswith(outcomes)), '')
+    return f'Last automatic check: {when}, {summary}' if summary else f'Last automatic check: {when}'
 
 
 def read_status_log():
@@ -2300,6 +2528,8 @@ class MainWindow(QWidget):
         ('Updates', UpdatesPage),
         ('Status', StatusPage),
         ('Console', ConsolePage),
+        ('Notifications', NotificationsPage),
+        ('About', AboutPage),
     )
 
     def __init__(self):
@@ -2310,6 +2540,8 @@ class MainWindow(QWidget):
         self.save_timer = QTimer(self, singleShot=True, interval=250, timeout=self.flush)
         self.quitting = False
         self.tray = None
+        self.popups = []
+        self.notification_count = 0
 
         layout = QHBoxLayout(self)
         self.navigation = QListWidget()
@@ -2360,6 +2592,46 @@ class MainWindow(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+        self.check_notifications()
+
+    def check_notifications(self):
+        items = notifications.read()
+        self.pages['Notifications'].refresh(items)
+        self.notification_count = len(items)
+        row = [name for name, _ in self.PAGES].index('Notifications')
+        label = f'Notifications ({len(items)})' if items else 'Notifications'
+        if self.navigation.item(row).text() != label:
+            self.navigation.item(row).setText(label)
+        new = [item for item in items if not item.get('shown')]
+        if not new or not self.isVisible():
+            return
+        notifications.mark_shown({item.get('id') for item in new})
+        for item in new[-3:]:
+            self.popup(item)
+
+    def popup(self, item):
+        box = QMessageBox(self)
+        box.setWindowTitle(item.get('title', APP_NAME))
+        box.setText(f"<b>{html.escape(item.get('title', ''))}</b>")
+        box.setInformativeText(item.get('text', ''))
+        box.setIcon(QMessageBox.Information)
+        box.setModal(False)
+        restart_button = None
+        if item.get('action') == 'restart':
+            restart_button = box.addButton('Restart now', QMessageBox.AcceptRole)
+            box.addButton('Later', QMessageBox.RejectRole)
+        else:
+            box.addButton(QMessageBox.Ok)
+
+        def closed():
+            if restart_button is not None and box.clickedButton() is restart_button:
+                restart_actux(self, update=True)
+            if box in self.popups:
+                self.popups.remove(box)
+
+        box.finished.connect(closed)
+        self.popups.append(box)
+        box.show()
 
     def toggle_host(self):
         host = host_pid()
@@ -2403,8 +2675,10 @@ class MainWindow(QWidget):
         title = f'{APP_NAME} - {zone}' if zone else APP_NAME
         if self.windowTitle() != title:
             self.setWindowTitle(title)
+        self.check_notifications()
         if self.tray:
-            self.tray.setToolTip(title)
+            count = self.notification_count
+            self.tray.setToolTip(title + (f' ({count} notification{"s" if count != 1 else ""})' if count else ''))
 
     def closeEvent(self, event):
         self.flush()
@@ -2447,9 +2721,16 @@ def main():
     window = MainWindow()
     window.show()
     raise_requested = []
+    quit_requested = []
     signal.signal(signal.SIGUSR1, lambda *_: raise_requested.append(True))
+    signal.signal(signal.SIGTERM, lambda *_: quit_requested.append(True))
 
     def check_raise():
+        if quit_requested:
+            window.flush()
+            window.quitting = True
+            QApplication.quit()
+            return
         if raise_requested:
             raise_requested.clear()
             window.bring_up()

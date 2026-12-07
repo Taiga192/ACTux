@@ -36,7 +36,10 @@ cactbot timelines and callouts run as transparent windows above the game.
 - **Fight history.** Every finished fight is kept with per-player numbers and the boss's remaining HP.
 - **FFLogs-ready logs.** Network logs are written in ACT's format, checksums included, to a folder of your choice.
 - **Anti-AFK.** Optionally keeps the game from logging you out in long login queues.
-- **Safe updates.** The updater checks downloads, tests new versions against your game and can roll back.
+- **Safe updates.** ACTux updates itself from GitHub and installs new versions of the parser and its helpers when it
+  starts. While it runs, it checks every 30 minutes and right after a game patch, and tells you in the settings window
+  when something new is out. It never restarts on its own. Everything is built and tested against your game first, and
+  you can roll back.
 
 ## Requirements
 
@@ -132,9 +135,11 @@ Prefer a terminal? `./start.sh` runs the same thing and prints the parser's outp
 | **Connection** | WebSocket port and the websites allowed to connect. |
 | **Parser** | Who counts in the DPS meter (party, party and alliance, everyone, only you), packet source, encounter timeout, the folder for combat logs and recordings, and automatic cleanup. |
 | **Anti-AFK** | Presses Left Ctrl in the game every couple of minutes, but only while the game is in the background or idle. Works even when the parser isn't updated yet. |
-| **Updates** | Check, install and roll back the parser, Unscrambler and Deucalion, and install Triggernometry. |
+| **Updates** | Versions, installing updates at start on or off, and checking, installing and rolling back by hand. |
 | **Status** | Game, opcodes, packet source, connected overlays and recent errors. Start and stop the parser. |
 | **Console** | The parser's output. |
+| **Notifications** | Update news and problems, with **Restart now** when an update is ready. |
+| **About** | The build you're running, the GitHub page and a link to support the project on Ko-fi. |
 
 ## Packet sources
 
@@ -152,13 +157,25 @@ in to a character**. If you started it later, log out to the title screen and ba
 
 ## After a game patch
 
-Each patch can change the game's network format. After a patch:
+Each patch can change the game's network format. Updates for the parser usually appear within a day or two of a patch;
+anti-AFK keeps working in the meantime.
 
-1. Open **Updates** and click **Check for updates**.
-2. When an update is available, stop the parser and click **Install update…**.
-   The new version is tested against the patched game before it replaces the old one. **Roll back** undoes it.
+ACTux checks GitHub every 30 minutes while it runs, and as soon as it sees that the game was patched. When something
+new is out, a popup and an entry on the **Notifications** page tell you. ACTux never restarts on its own, so a fight is
+never interrupted: click **Restart now** when it suits you, or just start ACTux the next time you play. With
+**Install updates when ACTux starts** on (the default), every start installs what's new. The new version is tested
+against the patched game before it replaces the old one; if the test fails, the old version stays and you get a
+notification. **Roll back** on the **Updates** page undoes an update.
 
-Updates for the parser usually appear within a day or two of a patch. Anti-AFK keeps working in the meantime.
+You can also open **Updates**, click **Check for updates**, then **Install update…**; ACTux asks to restart when it's
+done.
+
+ACTux updates itself only when your copy has no local changes and no commits that aren't on GitHub, so a copy you
+develop in is left alone. The result of the last automatic run is in `logs/update.log`, the background checks are in
+`logs/autoupdate.log` and restarts in `logs/restart.log`.
+
+The **Notifications** page collects update news and problems: new versions, failed updates, a game patch the parser
+doesn't support yet. New ones also pop up when the settings window is open (or the next time you open it).
 
 From a terminal: `./update.py`, `./update.py --check` or `./update.py --rollback`.
 
@@ -240,6 +257,7 @@ your combat data.
 | `settings.py` | settings window |
 | `tts.py` | callouts and sounds |
 | `update.py`, `install.sh` | installer and updater |
+| `autoupdate.py`, `restart.py`, `notifications.py` | background update checks, restarting ACTux, notifications |
 | `web/overlayplugin/` | OverlayPlugin's bundled overlays (enmity, target bars, miniparse) |
 | `opcodes/` | opcode overrides per game version |
 | `state/`, `logs/` | your settings, history and logs (combat logs and recordings go here unless you pick another folder). Recordings can contain chat, so keep them private. |

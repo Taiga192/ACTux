@@ -13,10 +13,12 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.realpath(__file__))
 INSTALLED = ROOT + '/state/installed.json'
+SETTINGS_FILE = ROOT + '/state/settings.json'
 PREVIOUS = ROOT + '/state/previous'
 STAGING = ROOT + '/state/staging'
 sys.path.insert(0, ROOT)
 import gamepath
+import notifications
 
 RAVAHN_RELEASE = 'https://api.github.com/repos/ravahn/FFXIV_ACT_Plugin/releases/latest'
 UNSCRAMBLER_HEAD = 'https://api.github.com/repos/perchbirdd/Unscrambler/commits/HEAD'
@@ -26,6 +28,7 @@ EXTRA_OPCODES = (
     'https://raw.githubusercontent.com/OverlayPlugin/OverlayPlugin/main/OverlayPlugin.Core/resources/opcodes.jsonc'
 )
 MAX_DOWNLOAD = 80 << 20
+AUTOMATIC = '--auto' in sys.argv
 
 
 def download(url):
@@ -54,17 +57,99 @@ def run(*command, **options):
     return subprocess.run(command, capture_output=True, text=True, **options)
 
 
-def ask(question):
+def ask(question, automatic_answer=False):
+    if AUTOMATIC:
+        print(question, 'yes' if automatic_answer else 'no')
+        return automatic_answer
     return input(question + ' [y/N] ').strip().lower() == 'y'
 
 
-def build(root):
+def notify(text):
+    print(text, flush=True)
+    if not AUTOMATIC:
+        return
+    notifications.add('Updates', text)
+    if shutil.which('notify-send'):
+        run('notify-send', '--app-name=ACTux', '--icon=applications-games', 'ACTux', text)
+
+
+def automatic_updates_enabled():
+    if os.environ.get('ACT_UPDATE_NOW'):
+        return True
+    try:
+        return bool(json.load(open(SETTINGS_FILE)).get('autoUpdate', True))
+    except (OSError, ValueError):
+        return True
+
+
+def git(*arguments):
+    environment = dict(os.environ, GIT_TERMINAL_PROMPT='0')
+    return subprocess.run(['git', '-C', ROOT, *arguments], capture_output=True, text=True, env=environment, timeout=120)
+
+
+def update_actux():
+    if not os.path.isdir(ROOT + '/.git') or not shutil.which('git'):
+        return False
+    if git('status', '--porcelain', '--untracked-files=no').stdout.strip():
+        print('ACTux: there are local changes, not updating it')
+        return False
+    if git('fetch', '--quiet').returncode:
+        print('ACTux: GitHub not reachable, not updating it')
+        return False
+    head = git('rev-parse', 'HEAD').stdout.strip()
+    upstream = git('rev-parse', '@{upstream}')
+    if upstream.returncode:
+        return False
+    upstream = upstream.stdout.strip()
+    if head == upstream:
+        print('ACTux up to date')
+        return False
+    if git('merge-base', '--is-ancestor', 'HEAD', '@{upstream}').returncode:
+        print('ACTux: this copy has commits that are not on GitHub, not updating it')
+        return False
+    result = git('merge', '--ff-only', '--quiet', '@{upstream}')
+    if result.returncode:
+        print('ACTux: update failed, staying on this version\n' + result.stdout + result.stderr)
+        return False
+    log = git('log', '--format=  %s', f'{head}..{upstream}').stdout.rstrip()
+    print(f'ACTux updated {head[:7]} -> {upstream[:7]}:\n{log}')
+    return True
+
+
+def actux_changes_waiting():
+    if not os.path.isdir(ROOT + '/.git') or not shutil.which('git'):
+        return 0
+    if git('status', '--porcelain', '--untracked-files=no').stdout.strip():
+        return 0
+    if git('fetch', '--quiet').returncode:
+        return 0
+    if git('merge-base', '--is-ancestor', 'HEAD', '@{upstream}').returncode:
+        return 0
+    count = git('rev-list', '--count', 'HEAD..@{upstream}')
+    return int(count.stdout.strip() or 0) if count.returncode == 0 else 0
+
+
+def rebuild_after_update():
+    ok, output = build(ROOT, 'out-next')
+    if not ok:
+        shutil.rmtree(ROOT + '/host/out-next', ignore_errors=True)
+        notify('The ACTux update could not be built, the previous version keeps running. Details: logs/update.log')
+        print(output)
+        return
+    for builder in (build_bridge, build_triggers):
+        ok, output = builder()
+        if not ok:
+            print(output)
+    notify('ACTux was updated to the latest version.')
+
+
+def build(root, output='out-new'):
     if os.path.realpath(root) == os.path.realpath(ROOT):
         shutil.rmtree(root + '/host/out-next', ignore_errors=True)
     commands = [
         ['gcc', '-O2', '-shared', '-fPIC', '-o', root + '/native/libk32.so', root + '/native/k32.c'],
         ['gcc', '-O2', '-shared', '-fPIC', '-o', root + '/native/liboodle.so', root + '/native/oodle.c'],
-        ['dotnet', 'build', root + '/host/host.csproj', '-v', 'q', '-nologo', '-o', root + '/host/out-new'],
+        ['dotnet', 'build', root + '/host/host.csproj', '-v', 'q', '-nologo', '-o', root + '/host/' + output],
     ]
     for command in commands:
         result = run(*command, cwd=root)
@@ -85,6 +170,8 @@ def build_bridge():
 
 
 def build_triggers():
+    if not os.path.exists(ROOT + '/triggernometry/Triggernometry.dll'):
+        return True, ''
     exe = ROOT + '/triggers/out/actux-triggers.exe'
     sources = [os.path.join(ROOT, 'triggers', name) for name in os.listdir(ROOT + '/triggers') if name.endswith(('.cs', '.csproj'))]
     if os.path.exists(exe) and os.path.getmtime(exe) >= max(map(os.path.getmtime, sources)):
@@ -284,6 +371,16 @@ def stage_unscrambler(commit, staging):
 def main():
     if '--rollback' in sys.argv:
         return rollback()
+    if AUTOMATIC:
+        if not automatic_updates_enabled():
+            return 0
+        if '--rebuild' in sys.argv:
+            rebuild_after_update()
+        elif update_actux():
+            os.execv(sys.executable, [sys.executable, ROOT + '/update.py', '--auto', '--rebuild'])
+    elif '--check' not in sys.argv and update_actux():
+        rebuild_after_update()
+        print('Restart ACTux to use the new version.')
     game = gamepath.game_dir()
     if not game:
         raise SystemExit(
@@ -323,6 +420,9 @@ def main():
         f"Triggernometry installed {triggernometry_installed or 'none'}  "
         f"latest {triggernometry_tag} ({triggernometry['published_at'][:10]})"
     )
+    actux_waiting = actux_changes_waiting() if '--check' in sys.argv else 0
+    if '--check' in sys.argv:
+        print('ACTux       ', f'{actux_waiting} new changes on GitHub' if actux_waiting else 'up to date')
     print('extra opcodes', extra_opcodes(version, '--check' not in sys.argv))
     current_ok, output = verify(ROOT, exe)
     print('\ncurrent install:\n' + output)
@@ -337,6 +437,9 @@ def main():
         if not ok:
             print('Triggernometry runner build failed:\n' + output)
     if not (needs_host_build or new_deucalion or new_triggernometry):
+        if actux_waiting:
+            print('update available')
+            return 10
         print('up to date' if current_ok else 'no update available yet')
         return 0 if current_ok else 3
     if '--check' in sys.argv:
@@ -363,14 +466,22 @@ def main():
             f'https://github.com/paissaheavyindustries/Triggernometry/releases/tag/{triggernometry_tag}',
             '(MIT, runs under Wine for trigger packs)',
         )
-    if not sys.stdin.isatty() and '--gui' not in sys.argv:
+    if not sys.stdin.isatty() and '--gui' not in sys.argv and not AUTOMATIC:
         print('not a terminal: nothing installed')
         return 10
     if host_running() and needs_host_build:
         print('stop start.sh (the host) first, then install again')
         return 5
-    if not ask('Download, build and test this in staging?'):
+    if not ask('Download, build and test this in staging?', automatic_answer=True):
         return 0
+    if AUTOMATIC:
+        updates = (
+            ('the parser', new_ravahn),
+            ('Unscrambler', new_unscrambler),
+            ('Deucalion', new_deucalion),
+            ('Triggernometry', new_triggernometry),
+        )
+        notify('Installing updates for ' + ', '.join(name for name, new in updates if new) + '…')
 
     if new_deucalion:
         install_deucalion(deucalion)
@@ -388,7 +499,7 @@ def main():
             notes.append('A game that already has Deucalion loaded keeps the old one until it restarts.')
         if new_triggernometry:
             notes.append('A running Triggernometry picks up the new version when ACTux restarts.')
-        print(' '.join(['installed.'] + notes))
+        notify(' '.join(['Updates installed.'] + notes))
         return 0
     if host_running():
         raise SystemExit('stop start.sh first')
@@ -409,11 +520,13 @@ def main():
     ok, output = build(STAGING)
     if not ok:
         print('staging build FAILED, nothing changed:\n' + output)
+        notify('An update could not be built, ACTux keeps the current version.')
         return 4
     ok, output = verify(STAGING, exe)
     print('\nstaging check:\n' + output)
     if not ok and current_ok:
         print('new version is worse than the installed one: nothing changed')
+        notify('An update failed its checks against your game, ACTux keeps the current version.')
         return 3
     if not ok and not ask('Checks still fail (see above). Install anyway?'):
         return 3
@@ -428,8 +541,15 @@ def main():
     if not ok:
         print('final build failed, rolling back\n' + output)
         return rollback()
-    print('installed. Undo with ./update.py --rollback')
+    notify('Updates installed. Undo with Roll back on the Updates page.')
     return 0
 
 
+if AUTOMATIC:
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print('update check failed:', error)
+        notifications.add('Updates', f'Checking for updates failed: {error}')
+        sys.exit(1)
 sys.exit(main())
