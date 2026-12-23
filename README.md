@@ -47,7 +47,7 @@ cactbot timelines and callouts run as transparent windows above the game.
 | What | Why |
 |---|---|
 | A Wayland desktop with **layer-shell**: KDE Plasma, Hyprland, Sway, … (**not GNOME**) | overlay windows above the game |
-| .NET 10 SDK, gcc | building the parser host |
+| .NET 10 SDK or newer, gcc | building the parser host |
 | Python 3 with PySide6 and Qt WebEngine, layer-shell-qt | overlays and settings window |
 | mpv, PipeWire (`pactl`) | callouts and sounds |
 | Wireshark's `dumpcap`, your user in the `wireshark` group | network capture without root |

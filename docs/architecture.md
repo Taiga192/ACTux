@@ -13,7 +13,7 @@ game memory ──read-only (process_vm_readv)───────────�
 
 ACTux has three kinds of parts:
 
-- **The host** (`host/`, .NET 10, native Linux). It loads ravahn's FFXIV_ACT_Plugin unmodified, feeds it packets from
+- **The host** (`host/`, .NET 10 or newer, native Linux). It loads ravahn's FFXIV_ACT_Plugin unmodified, feeds it packets from
   one of the packet sources, keeps the DPS numbers and serves everything on an OverlayPlugin-compatible WebSocket.
 - **Wine helpers.** `bridge/` (`actbridge.exe`) runs inside the game's Wine prefix: it loads Deucalion, relays its data
   to the host and does anti-AFK. `triggers/` (`actux-triggers.exe`) runs Triggernometry unmodified in its own prefix and

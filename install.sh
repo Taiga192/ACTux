@@ -12,7 +12,7 @@ need() {
     have "$1" || missing="$missing\n  - $1 ($2)"
 }
 
-need dotnet "the .NET 10 SDK: Arch dotnet-sdk, Fedora dotnet-sdk-10.0, Ubuntu dotnet-sdk-10.0"
+need dotnet "the .NET 10 SDK or newer: Arch dotnet-sdk, Fedora dotnet-sdk-10.0, Ubuntu dotnet-sdk-10.0"
 need gcc "gcc"
 need python3 "python3"
 need dumpcap "Wireshark's capture tool: Arch wireshark-cli, Fedora wireshark-cli, Ubuntu wireshark-common"

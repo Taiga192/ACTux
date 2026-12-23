@@ -86,7 +86,7 @@ PRESETS = [
     Preset('cactbot', 'DPS: rdmty', 'rdmty', CACTBOT + 'dps/rdmty/dps.html?{modern}', 600, 300),
     Preset('cactbot', 'test (shows what the overlay receives)', 'cactbot test', CACTBOT + 'test/test.html?{modern}', 400, 400),
     Preset('DPS meter', 'mopimopi (IINACT proxy)', 'mopimopi', 'http://proxy.iinact.com/overlay/mopimopi/?{legacy}', 520, 320),
-    Preset('DPS meter', 'MopiMopi', 'MopiMopi', 'https://haeruhaeru.github.io/mopimopi/?{legacy}', 600, 500),
+    Preset('DPS meter', 'MopiMopi', 'MopiMopi', 'https://haeruhaeru.github.io/mopimopi/?{modern}', 600, 500),
     Preset('DPS meter', 'Kagerou', 'Kagerou', 'http://kagerou.hibiya.moe/overlay/?{legacy}', 500, 300),
     Preset('DPS meter', 'Ember Overlay', 'Ember', 'https://goldenchrysus.github.io/ffxiv/ember-overlay/?{modern}', 600, 400),
     Preset('DPS meter', 'Horizoverlay', 'Horizoverlay', 'https://bsides.github.io/horizoverlay/?{legacy}', '90%', 300),
